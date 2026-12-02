@@ -1,9 +1,10 @@
 local M = {}
 
-local info_current_draft, info_current_layer
+local info_current_draft, info_current_layer, info_tile_texture_count
 local currentDraftId = "-"
 local currentFrameIndex = 1
 local currentLayer = 1
+local currentTileTextureCount = 0
 
 local function draftText()
     return TheoTown.translate("rpi_current_draft") ..
@@ -17,6 +18,11 @@ local function layerText()
         " " .. tostring(currentLayer or 1)
 end
 
+local function tileTextureCountText()
+    return TheoTown.translate("rpi_current_tile_texture_count") ..
+        tostring(currentTileTextureCount or 0)
+end
+
 function M.createInfoPanel()
     local root = GUI.getRoot()
 
@@ -27,13 +33,12 @@ function M.createInfoPanel()
         font = Font.SMALL,
 
         h = 10,
-        w = 100,
+        w = 200,
 
         text = draftText()
     }
 
     info_current_draft:setColor(Color.TEXT_SELECTED)
-    info_current_draft:setAlignment(0.1, 0.5)
 
     info_current_layer = root:addLabel{
         x = 22,
@@ -42,13 +47,26 @@ function M.createInfoPanel()
         font = Font.SMALL,
 
         h = 10,
-        w = 100,
+        w = 200,
 
         text = layerText()
     }
 
     info_current_layer:setColor(Color.TEXT_SELECTED)
-    info_current_layer:setAlignment(0.1, 0.5)
+
+    info_tile_texture_count = root:addLabel{
+        x = 22,
+        y = 53,
+
+        font = Font.SMALL,
+
+        h = 10,
+        w = 200,
+
+        text = tileTextureCountText()
+    }
+
+    info_tile_texture_count:setColor(Color.TEXT_SELECTED)
 end
 
 function M.setCurrentDraft(draftId, frameIndex)
@@ -71,6 +89,17 @@ function M.setCurrentLayer(layer)
     end
 end
 
+function M.setCurrentTileTextureCount(count)
+    currentTileTextureCount = math.max(
+        0,
+        math.floor(tonumber(count) or 0)
+    )
+
+    if info_tile_texture_count ~= nil then
+        info_tile_texture_count:setText(tileTextureCountText())
+    end
+end
+
 function M.destroyInfoPanel()
     if info_current_draft ~= nil then
         info_current_draft:delete()
@@ -78,9 +107,13 @@ function M.destroyInfoPanel()
     if info_current_layer ~= nil then
         info_current_layer:delete()
     end
+    if info_tile_texture_count ~= nil then
+        info_tile_texture_count:delete()
+    end
 
     info_current_draft = nil
     info_current_layer = nil
+    info_tile_texture_count = nil
 end
 
 InfoPanel = M

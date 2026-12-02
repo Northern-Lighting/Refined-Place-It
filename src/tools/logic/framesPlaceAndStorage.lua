@@ -11,6 +11,10 @@ local SCALE_FACTOR = 10000
 local MAX_BUILDING_ITEMS = 32
 local MIN_LAYER = 1
 local MAX_LAYER = 8
+local WORLD_LAYER_TOOL_IDS = {
+    ["Generic$refined_place_it_00_placeTool"] = true,
+    ["Generic$refined_place_it_00_editTool"] = true,
+}
 
 local parentScript = script:getParent()
 local isWorldLayer = parentScript ~= nil
@@ -319,6 +323,32 @@ function M.getTargetItems(x, y, level)
     end
 
     return result
+end
+
+function M.countTargetItems(x, y, level)
+    local target = M.getTargetInfo(x, y, level, false)
+
+    if target == nil then
+        return 0
+    end
+
+    local count = 0
+
+    for _, item in ipairs(getStorage().items) do
+        if target.kind == "building" then
+            if item.targetKind == "building" and
+               item.attachmentId == target.attachmentId then
+                count = count + 1
+            end
+        elseif item.targetKind == "road" and
+               item.x == target.anchorX and
+               item.y == target.anchorY and
+               (item.level or 0) == target.level then
+            count = count + 1
+        end
+    end
+
+    return count
 end
 
 function M.getItems()
@@ -873,6 +903,64 @@ local function drawOwner(x, y, level)
             y
         )
     end
+end
+
+local function isWorldLayerToolActive()
+    if City.getToolId == nil then
+        return false
+    end
+
+    local ok, toolId = pcall(City.getToolId)
+    return ok and WORLD_LAYER_TOOL_IDS[toolId] == true
+end
+
+-- 工具层盖在道路和建筑之上，因此插件工具开启时需要在
+-- script:draw() 中重新绘制当前地址，不能依赖 Draft 世界层。
+local function drawTargetAt(x, y, level)
+    local storage = getStorage()
+    local cache = ensureCache(storage)
+
+    if Tile.isBuilding(x, y) then
+        local anchorX, anchorY = Tile.getBuildingXY(x, y)
+        if anchorX ~= x or anchorY ~= y then
+            return 0
+        end
+
+        local attachmentId = getBuildingAttachment(
+            anchorX,
+            anchorY,
+            false
+        )
+        if attachmentId == 0 then
+            return 0
+        end
+
+        return drawBucket(
+            cache.buildings[attachmentId],
+            anchorX,
+            anchorY
+        )
+    end
+
+    if not Tile.hasRoad(x, y) then
+        return 0
+    end
+
+    level = math.floor(tonumber(level) or 0)
+    local bucket = cache.roads[tileKey(x, y, level)]
+    if bucket == nil and level ~= 0 then
+        bucket = cache.roads[tileKey(x, y, 0)]
+    end
+
+    return drawBucket(bucket, x, y)
+end
+
+function M.drawTarget(x, y, level)
+    return drawTargetAt(x, y, level)
+end
+
+function M.isWorldLayerToolActive()
+    return isWorldLayerToolActive()
 end
 
 local function draftHasWorldLayer(draft)

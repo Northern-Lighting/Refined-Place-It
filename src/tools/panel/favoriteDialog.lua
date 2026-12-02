@@ -34,6 +34,20 @@ function M.addFavorite(draftId)
     return true
 end
 
+function M.addFavoriteWithToast(draftId)
+    local added = M.addFavorite(draftId)
+
+    if added then
+        local text = TheoTown.translate("rpi_favorite_added_id")
+        local ok, message = pcall(string.format, text, draftId)
+        Debug.toast(ok and message or text)
+    else
+        Debug.toast(TheoTown.translate("rpi_favorite_duplicate"))
+    end
+
+    return added
+end
+
 function M.removeFavorite(draftId)
     local favorites = getFavorites()
 
@@ -58,7 +72,21 @@ function M.getDraftAndFrame(draftId)
         return nil
     end
 
-    return draft, draft:getFrame(1)
+    local okFrame, frame = pcall(Draft.getFrame, draft, 1)
+    if okFrame and frame ~= nil and frame > 0 then
+        return draft, frame
+    end
+
+    local okPreview, previewFrame = pcall(function ()
+        return draft:getPreviewFrame(1)
+    end)
+    if okPreview and
+       previewFrame ~= nil and
+       previewFrame > 0 then
+        return draft, previewFrame
+    end
+
+    return draft, nil
 end
 
 function M.updateDraftPreview(preview, draftId)

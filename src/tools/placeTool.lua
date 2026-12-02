@@ -1,3 +1,4 @@
+local M = {}
 local draftPickerDialog
 local draftPreview
 local draftTextField
@@ -13,6 +14,7 @@ local selectedLayer = 1
 local lastPlacedItem
 local StartCapture
 local EndCapture
+local pendingDraftId
 
 local function beginCapture(x, y)
     if StartCapture ~= nil then
@@ -160,6 +162,17 @@ local function getSelectedDraftFrame()
 end
 
 local function applyExternalDraftSelection(draftId)
+    if draftTextField ~= nil and draftPreview ~= nil then
+        local draft = FavoriteDialog.applyDraftSelection(
+            draftTextField,
+            draftPreview,
+            draftId
+        )
+        if draft == nil then
+            return
+        end
+    end
+
     draftFrameListDraftId = false
     populateDraftFrameList(draftId)
 end
@@ -420,6 +433,12 @@ end
 
 function script:draw(tileX, tileY, hoverX, hoverY)
     DotPreview.track(TOOL_ID, tileX, tileY, hoverX, hoverY)
+    if tileX == hoverX and tileY == hoverY then
+        InfoPanel.setCurrentTileTextureCount(
+            FramesPlaceAndStorage.countTargetItems(tileX, tileY, 0)
+        )
+    end
+    FramesPlaceAndStorage.drawTarget(tileX, tileY, 0)
 end
 
 function script:drawCity()
@@ -459,6 +478,9 @@ function script:click(x, y)
     lastPlacedItem = item
     selectedLayer = item.zOrder
     updateInfoPanel()
+    InfoPanel.setCurrentTileTextureCount(
+        FramesPlaceAndStorage.countTargetItems(x, y, 0)
+    )
 
     return false
 end
@@ -485,6 +507,12 @@ function script:event(x, y, level, event, source)
 
         -- Draft Picker Dialog
         showDraftPickerDialog()
+
+        local pending = PlaceToolLink.consumePendingDraft()
+        if pending ~= nil then
+            applyExternalDraftSelection(pending)
+        end
+
         updateInfoPanel()
     end
 
@@ -494,3 +522,23 @@ function script:event(x, y, level, event, source)
         InfoPanel.destroyInfoPanel()
     end
 end
+
+function M.setPendingDraft(draftId)
+    local draft, frame = FavoriteDialog.getDraftAndFrame(draftId)
+
+    if draft == nil or frame == nil then
+        return false
+    end
+
+    pendingDraftId = draft:getId()
+    return true
+end
+
+function M.consumePendingDraft()
+    local draftId = pendingDraftId
+    pendingDraftId = nil
+    return draftId
+end
+
+PlaceToolLink = M
+return M

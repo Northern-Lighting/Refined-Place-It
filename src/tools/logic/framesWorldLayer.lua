@@ -2,6 +2,10 @@ local STORAGE_KEY = "$refined_place_it_frames_v1"
 local ATTACHMENT_KEY = "$refined_place_it_building_attachment"
 local CACHE_KEY = "$refined_place_it_frames_world_cache"
 local WORLD_LAYER_TAG = "refined_place_it_frames_layer"
+local WORLD_LAYER_TOOL_IDS = {
+    ["Generic$refined_place_it_00_placeTool"] = true,
+    ["Generic$refined_place_it_00_editTool"] = true,
+}
 
 local COORD_BASE = 65536
 
@@ -37,6 +41,15 @@ local function getStorage()
     storage.items = storage.items or {}
     storage.revision = math.floor(tonumber(storage.revision) or 0)
     return storage
+end
+
+local function isWorldLayerToolActive()
+    if City.getToolId == nil then
+        return false
+    end
+
+    local ok, toolId = pcall(City.getToolId)
+    return ok and WORLD_LAYER_TOOL_IDS[toolId] == true
 end
 
 local function resolveLiveFrame(draftId, frameIndex)
@@ -263,6 +276,11 @@ function script:draw(x, y, level)
     if ownerKind == nil then
         return
     end
+    -- 插件工具的覆盖层会盖住 Draft 世界层。工具开启期间由
+    -- 工具脚本在当前地块绘制完成后补绘，关闭工具后恢复本路径。
+    if isWorldLayerToolActive() then
+        return
+    end
 
     local storage = getStorage()
     local cache = ensureCache(storage)
@@ -289,19 +307,27 @@ function script:draw(x, y, level)
     end
 
     level = math.floor(tonumber(level) or 0)
-    if Tile.isBuilding(x, y) or not Tile.hasRoad(x, y, level) then
+    if Tile.isBuilding(x, y) or not Tile.hasRoad(x, y) then
         return
     end
 
+    local bucket = cache.roads[tileKey(x, y, level)]
+    if bucket == nil and level ~= 0 then
+        bucket = cache.roads[tileKey(x, y, 0)]
+    end
+
     drawBucket(
-        cache.roads[tileKey(x, y, level)],
+        bucket,
         x,
         y
     )
 end
 
 function script:event(x, y, level, event)
-    if parentScript == nil then
+    -- addScript() 在初始化器执行完之后才设置 parent，因此这里必须
+    -- 在事件发生时重新读取，不能使用初始化阶段捕获的空值。
+    local parent = script:getParent()
+    if parent == nil then
         return
     end
 
@@ -310,7 +336,7 @@ function script:event(x, y, level, event)
         return
     end
 
-    local handler = parentScript.onFramesTargetRemoved
+    local handler = parent.onFramesTargetRemoved
     if type(handler) == "function" then
         pcall(handler, x, y, level, ownerKind)
     end

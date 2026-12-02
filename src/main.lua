@@ -9,9 +9,25 @@ local function openMainMenu()
         height = 289,
         actions = {
             {
-                icon = Icon.WIZARD,
+                icon = Icon.ABOUT,
                 onClick = function ()
-                    -- TODO: 使用向导
+                    GUI.createDialog{
+                        icon = Icon.ABOUT,
+                        title = TheoTown.translate("rpi_about_title"), -- zh: 关于 Place It!
+                        text = TheoTown.translate("rpi_about_text"),
+                        closeable = true,
+                        actions = {
+                            {
+                                icon = Icon.OK,
+                                text = Translation.control_ok,
+                                autoClose = true,
+                                golden = true,
+                                onClick = function ()
+                                    City.createDraftDrawer("$refined_place_it_00").select()
+                                end
+                            }
+                        }
+                    }
                 end
             },
             {

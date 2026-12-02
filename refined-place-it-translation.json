@@ -4,7 +4,7 @@
     "type": "translation",
     "zh": {
       "refined_place_it_00_title": "Refined Place It!",
-      "refined_place_it_00_text": "纹理位移工具 Place It! 的精简重构版\n作者：南环星云",
+      "refined_place_it_00_text": "纹理位移工具 Place It! 的精简重构版\n\n作者：南环星云",
       "rpi_mainMenu_title": "Place It! 菜单",
       "rpi_mainMenu_text": "选择你要使用的工具 =w=",
       "rpi_listCat_edit&placeTool": "放置与修改工具",
@@ -15,6 +15,13 @@
       "rpi_layer_short": "层",
       "rpi_listCat_index&dropperTool": "搜索与滴管工具",
       "rpi_indexTool": "Draft 搜索工具",
+      "rpi_index_text": "在这里搜索 Draft",
+      "rpi_index_search_hint": "搜索 Draft ID、名称或类型",
+      "rpi_index_result_count": "找到 %d 个 Draft",
+      "rpi_index_empty": "没有匹配的 Draft",
+      "rpi_favorite_added_id": "已将 %s 添加到收藏",
+      "rpi_favorite_duplicate": "不能重复收藏😣",
+      "rpi_index_sync_failed": "无法将 Draft 同步到纹理放置工具",
       "rpi_dropperTool": "滴管工具",
       "rpi_toolAction_returnMenu": "返回菜单",
       "rpi_toolAction_return": "返回",
@@ -27,6 +34,7 @@
       "rpi_current_draft": "当前放置：",
       "rpi_current_layer": "位于第 %d 层",
       "rpi_current_layer_number": "当前层：",
+      "rpi_current_tile_texture_count": "本 Tile 玩家放置的纹理个数：",
       "rpi_toast_nothing_placed": "没有可操作的贴图",
       "rpi_toast_building_limit": "该建筑最多只能放置 32 个贴图",
       "rpi_toast_no_target": "这里没有可编辑的贴图目标",
@@ -47,7 +55,10 @@
       "rpi_frame_label": "Frame",
       "rpi_next": "下一页",
       "rpi_previous": "上一页",
-      "rpi_editTool_remove": "移除或更改放置在此建筑上的纹理"
+      "rpi_editTool_remove": "移除或更改放置在此建筑上的纹理",
+      "rpi_editTool_undo": "撤回",
+      "rpi_about_title": "关于 Place It!",
+      "rpi_about_text": "Refined Place It! 是对 Place It! 的精简重构版，旨在提供更流畅的使用体验。\n\nPlace It! 是一款纹理位移工具，允许玩家在 TheoTown 中自由放置和调整建筑和道路的纹理。通过使用 Place It!，玩家可以更好地自定义他们的城市景观，创造出独特的建筑风格和道路布局。\n\nRefined Place It! 继承了 Place It! 的核心功能，同时优化了用户界面和操作流程，使得玩家能够更轻松地进行纹理放置和调整。\n\n本插件作者：南环星云 感谢各位的支持！"
     }
   }
 ]

@@ -120,6 +120,7 @@ local function closeEditor(restore, alreadyClosing)
 
     InfoPanel.setCurrentDraft("-")
     InfoPanel.setCurrentLayer(1)
+    InfoPanel.setCurrentTileTextureCount(0)
 end
 
 hideEditorForAdjust = function ()
@@ -153,12 +154,24 @@ local function selectEditorItem(item)
         selectedItemId = nil
         InfoPanel.setCurrentDraft("-")
         InfoPanel.setCurrentLayer(1)
+        InfoPanel.setCurrentTileTextureCount(0)
         return
     end
 
     selectedItemId = item.id
     InfoPanel.setCurrentDraft(item.draftId, item.frameIndex or 1)
     InfoPanel.setCurrentLayer(item.zOrder or 1)
+    if editorTarget == nil then
+        InfoPanel.setCurrentTileTextureCount(0)
+    else
+        InfoPanel.setCurrentTileTextureCount(
+            FramesPlaceAndStorage.countTargetItems(
+                editorTarget.anchorX,
+                editorTarget.anchorY,
+                editorTarget.level
+            )
+        )
+    end
 end
 
 local function getSelectedItem()
@@ -249,7 +262,7 @@ openChangeFrameDialog = function (item)
     end
 
     changeDialog = GUI.createDialog{
-        icon = Icon.COPY,
+        icon = Icon.EDIT,
         title = TheoTown.translate("rpi_general_changeTexture"),
         text = TheoTown.translate("rpi_general_draftPicker_text"),
         h = 280,
@@ -587,11 +600,12 @@ local function openEditor()
     }
 
     editorDialog.content:addButton{
-        x = 10,
+        x = -71,
         y = 146,
-        w = 30,
+        w = 60,
         h = 30,
         icon = Icon.BACKWARD,
+        text = TheoTown.translate("rpi_editTool_undo"),
         onClick = undoEditorChange,
     }
 
@@ -609,7 +623,7 @@ local function displayEditToolAction()
     }
 
     TheoTown.registerToolAction{
-        icon = Icon.REMOVE,
+        icon = Icon.EDIT,
         name = TheoTown.translate("rpi_editTool_remove&change"),
         onClick = function ()
             openEditor()
@@ -651,6 +665,12 @@ end
 
 function script:draw(tileX, tileY, hoverX, hoverY)
     DotPreview.track(TOOL_ID, tileX, tileY, hoverX, hoverY)
+    if tileX == hoverX and tileY == hoverY then
+        InfoPanel.setCurrentTileTextureCount(
+            FramesPlaceAndStorage.countTargetItems(tileX, tileY, 0)
+        )
+    end
+    FramesPlaceAndStorage.drawTarget(tileX, tileY, 0)
 end
 
 function script:drawCity()
@@ -670,6 +690,7 @@ function script:event(x, y, level, event, source)
         InfoPanel.createInfoPanel()
         InfoPanel.setCurrentDraft("-")
         InfoPanel.setCurrentLayer(1)
+        InfoPanel.setCurrentTileTextureCount(0)
     end
 
     if event == Script.EVENT_TOOL_LEAVE then

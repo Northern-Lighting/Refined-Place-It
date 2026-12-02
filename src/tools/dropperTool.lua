@@ -163,9 +163,7 @@ afterClick = function(returnToPlaceTool, parent)
                 width = 30,
                 icon = Icon.STAR,
                 onClick = function ()
-                    if FavoriteDialog.addFavorite(historyDraftId) then
-                        Debug.toast("已添加到收藏")
-                    end
+                    FavoriteDialog.addFavoriteWithToast(historyDraftId)
                 end
             }
         end
