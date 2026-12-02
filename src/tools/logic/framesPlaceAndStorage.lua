@@ -520,6 +520,18 @@ function M.setColor(itemId, r, g, b)
     })
 end
 
+function M.toggleEmissive(itemId)
+    local item = M.getItem(itemId)
+
+    if item == nil then
+        return nil
+    end
+
+    return M.update(itemId, {
+        emissive = item.emissive ~= true,
+    })
+end
+
 function M.reset(itemId)
     return M.update(itemId, {
         offsetX = 0,

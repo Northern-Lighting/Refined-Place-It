@@ -178,6 +178,28 @@ local function getSelectedItem()
     return FramesPlaceAndStorage.getItem(selectedItemId)
 end
 
+local function toggleSelectedEmissive()
+    local item = getSelectedItem()
+
+    if item == nil then
+        Debug.toast(TheoTown.translate("rpi_toast_nothing_placed"))
+        return
+    end
+
+    pushEditorHistory()
+    local updated = withCapture(item.x, item.y, function ()
+        return FramesPlaceAndStorage.toggleEmissive(item.id)
+    end)
+
+    if updated ~= nil then
+        Debug.toast(TheoTown.translate(
+            updated.emissive
+                and "rpi_general_emissiveOn"
+                or "rpi_general_emissiveOff"
+        ))
+    end
+end
+
 openChangeFrameDialog = function (item)
     if item == nil then
         return
@@ -400,6 +422,44 @@ openColorPickerForItem = function (item)
     }
 end
 
+local function withSelectedEditorItem(action)
+    local item = getSelectedItem()
+
+    if item == nil then
+        Debug.toast(TheoTown.translate("rpi_toast_nothing_placed"))
+        return
+    end
+
+    action(item)
+end
+
+local function changeSelectedTexture()
+    withSelectedEditorItem(openChangeFrameDialog)
+end
+
+local function locateSelectedItem()
+    withSelectedEditorItem(openAdjustPanel)
+end
+
+local function resetSelectedItem()
+    withSelectedEditorItem(function (item)
+        pushEditorHistory()
+        local updated = withCapture(item.x, item.y, function ()
+            return FramesPlaceAndStorage.reset(item.id)
+        end)
+
+        if updated ~= nil then
+            InfoPanel.setCurrentLayer(updated.zOrder)
+        end
+
+        rebuildEditorList()
+    end)
+end
+
+local function colorSelectedItem()
+    withSelectedEditorItem(openColorPickerForItem)
+end
+
 rebuildEditorList = function ()
     if editorDialog == nil or editorListBox == nil or editorTarget == nil then
         return
@@ -454,6 +514,13 @@ rebuildEditorList = function ()
         }
         icon:setAlignment(0, 0.5)
 
+        local label = entry:addLabel{
+            x = 35,
+            w = -40,
+            text = item.draftId,
+        }
+        label:setAlignment(0, 0.5)
+
         entry:addButton{
             x = -35,
             width = 30,
@@ -466,51 +533,6 @@ rebuildEditorList = function ()
                 end)
                 selectedItemId = nil
                 rebuildEditorList()
-            end,
-        }
-
-        entry:addButton{
-            x = -66,
-            width = 30,
-            icon = Icon.COPY,
-            onClick = function ()
-                selectEditorItem(item)
-                openChangeFrameDialog(item)
-            end,
-        }
-
-        entry:addButton{
-            x = -97,
-            width = 30,
-            icon = Icon.LOCATE,
-            onClick = function ()
-                openAdjustPanel(item)
-            end,
-        }
-
-        entry:addButton{
-            x = -128,
-            width = 30,
-            icon = Icon.RESET,
-            onClick = function ()
-                selectEditorItem(item)
-                pushEditorHistory()
-                local updated = withCapture(item.x, item.y, function ()
-                    return FramesPlaceAndStorage.reset(item.id)
-                end)
-                if updated ~= nil then
-                    InfoPanel.setCurrentLayer(updated.zOrder)
-                end
-                rebuildEditorList()
-            end,
-        }
-
-        entry:addButton{
-            x = -159,
-            width = 30,
-            icon = Icon.COLOR,
-            onClick = function ()
-                openColorPickerForItem(item)
             end,
         }
     end
@@ -607,6 +629,55 @@ local function openEditor()
         icon = Icon.BACKWARD,
         text = TheoTown.translate("rpi_editTool_undo"),
         onClick = undoEditorChange,
+    }
+
+    editorDialog.content:addButton{
+        x = 10,
+        y = 146,
+        w = 30,
+        h = 30,
+        icon = Icon.COPY,
+        onClick = changeSelectedTexture,
+    }
+
+    editorDialog.content:addButton{
+        x = 41,
+        y = 146,
+        w = 30,
+        h = 30,
+        icon = Icon.LOCATE,
+        onClick = locateSelectedItem,
+    }
+
+    editorDialog.content:addButton{
+        x = 72,
+        y = 146,
+        w = 30,
+        h = 30,
+        icon = Icon.RESET,
+        onClick = resetSelectedItem,
+    }
+
+    editorDialog.content:addButton{
+        x = 103,
+        y = 146,
+        w = 30,
+        h = 30,
+        icon = Icon.WEATHER_LIGHTING,
+        isPressed = function ()
+            local item = getSelectedItem()
+            return item ~= nil and item.emissive == true
+        end,
+        onClick = toggleSelectedEmissive,
+    }
+
+    editorDialog.content:addButton{
+        x = 134,
+        y = 146,
+        w = 30,
+        h = 30,
+        icon = Icon.COLOR,
+        onClick = colorSelectedItem,
     }
 
     rebuildEditorList()

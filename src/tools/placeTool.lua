@@ -340,7 +340,26 @@ local function changeOperableLayer(delta)
     updateInfoPanel()
 end
 
+local function toggleOperableEmissive()
+    local item = getOperableItem()
 
+    if item == nil then
+        Debug.toast(TheoTown.translate("rpi_toast_nothing_placed"))
+        return
+    end
+
+    local updated = withCapture(item, function (target)
+        return FramesPlaceAndStorage.toggleEmissive(target.id)
+    end)
+
+    if updated ~= nil then
+        Debug.toast(TheoTown.translate(
+            updated.emissive
+                and "rpi_general_emissiveOn"
+                or "rpi_general_emissiveOff"
+        ))
+    end
+end
 
 local function displayPlaceToolAction()
     -- Get Tool Action
@@ -390,6 +409,23 @@ local function displayPlaceToolAction()
                 updateInfoPanel()
             end
         end
+    }
+
+    TheoTown.registerToolAction{
+        icon = Icon.WEATHER_LIGHTING,
+        name = function ()
+            local item = getOperableItem()
+            return TheoTown.translate(
+                item ~= nil and item.emissive
+                    and "rpi_general_emissiveDisable"
+                    or "rpi_general_emissiveEnable"
+            )
+        end,
+        pressed = function ()
+            local item = getOperableItem()
+            return item ~= nil and item.emissive == true
+        end,
+        onClick = toggleOperableEmissive,
     }
 
     TheoTown.registerToolAction{
