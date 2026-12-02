@@ -116,7 +116,7 @@
     "meta": {
       "luawrapper": {
         "script": "src/main.lua",
-        "dev": true
+        "dev": false
       }
     }
   },
@@ -131,7 +131,7 @@
     "meta": {
       "luawrapper": {
         "script": "src/tools/placeTool.lua",
-        "dev": true
+        "dev": false
       }
     },
     "frames": [null]
@@ -147,7 +147,7 @@
     "meta": {
       "luawrapper": {
         "script": "src/tools/editTool.lua",
-        "dev": true
+        "dev": false
       }
     },
     "frames": [null]
@@ -163,7 +163,7 @@
     "meta": {
       "luawrapper": {
         "script": "src/tools/indexTool.lua",
-        "dev": true
+        "dev": false
       }
     },
     "frames": [null]
@@ -179,7 +179,7 @@
     "meta": {
       "luawrapper": {
         "script": "src/tools/dropperTool.lua",
-        "dev": true
+        "dev": false
       }
     },
     "frames": [null]
