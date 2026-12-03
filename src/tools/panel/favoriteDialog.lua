@@ -62,7 +62,7 @@ function M.removeFavorite(draftId)
 end
 
 function M.getDraftAndFrame(draftId)
-    if draftId == nil then
+    if draftId == nil or draftId == "" then
         return nil
     end
 

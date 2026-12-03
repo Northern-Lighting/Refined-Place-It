@@ -68,6 +68,10 @@ local function populateDraftFrameList(draftId)
     draftFrameOwnerId = nil
     draftPreview:setIcon(Icon.REGION_SHOW)
 
+    if draftId == nil or draftId == "" then
+        return
+    end
+
     local draft = Draft.getDraft(draftId)
 
     if draft == nil then
@@ -274,12 +278,8 @@ local function showDraftPickerDialog()
         listboxSelectable = true,
     }
 
-    FavoriteDialog.applyDraftSelection(
-        draftTextField,
-        draftPreview,
-        DropperToolLink.getLatestDraftId()
-    )
-    populateDraftFrameList(draftTextField:getText())
+    draftTextField:setText("")
+    draftPreview:setIcon(Icon.REGION_SHOW)
 end
 
 local function getOperableItem()

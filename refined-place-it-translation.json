@@ -18,6 +18,8 @@
       "rpi_index_text": "在这里搜索 Draft",
       "rpi_index_search_hint": "搜索 Draft ID、名称或类型",
       "rpi_index_result_count": "找到 %d 个 Draft",
+      "rpi_index_scan_progress": "正在扫描 Draft... 已找到 %d 个",
+      "rpi_index_scanning": "正在扫描 Draft...",
       "rpi_index_empty": "没有匹配的 Draft",
       "rpi_favorite_added_id": "已将 %s 添加到收藏",
       "rpi_favorite_duplicate": "不能重复收藏😣",

@@ -1,4 +1,8 @@
 local PAGE_SIZE = 20
+local SCAN_MIN_PER_UPDATE = 4
+local SCAN_MAX_PER_UPDATE = 16
+local SCAN_TIME_BUDGET = 0.004
+local SCAN_UI_REFRESH_BATCHES = 6
 
 local indexToolDialog
 local indexSearchField
@@ -14,6 +18,14 @@ local searchResults = {}
 local selectedDraftId
 local currentPage = 1
 local lastSearchQuery
+local allDrafts = {}
+local draftCursor = 1
+local scanInitialized = false
+local scanComplete = false
+local scanUiBatches = 0
+local renderedPageResultCount = 0
+local cachedDraftEntries
+local refreshResults
 
 local function tr(key, ...)
     local text = TheoTown.translate(key)
@@ -68,49 +80,152 @@ local function resolvePreviewFrame(draft)
     return Icon.REGION_SHOW
 end
 
--- 只有 indexTool 打开时才扫描 Draft，避免插件启动阶段做无用的全量搜索。
-local function buildDraftIndex()
-    local entries = {}
-    local drafts = Draft.getDrafts()
+local function indexDraft(draft)
+    if draft == nil then
+        return nil
+    end
 
-    for i = 1, #drafts do
-        local draft = drafts[i]
+    local id = safeDraftText(draft, "getId")
+    local okFrameCount, frameCount = pcall(function ()
+        return draft:getFrameCount()
+    end)
+    local hasFrames = okFrameCount and
+        frameCount ~= nil and
+        frameCount > 0
+    local hasPreviewFrames = false
 
-        if draft ~= nil then
-            local id = safeDraftText(draft, "getId")
-            local okFrameCount, frameCount = pcall(function ()
-                return draft:getFrameCount()
-            end)
-            local okPreviewCount, previewCount = pcall(function ()
-                return draft:getPreviewFrameCount()
-            end)
-            local hasFrames = okFrameCount and
-                frameCount ~= nil and
-                frameCount > 0
-            local hasPreviewFrames = okPreviewCount and
-                previewCount ~= nil and
-                previewCount > 0
+    if not hasFrames then
+        local okPreviewCount, previewCount = pcall(function ()
+            return draft:getPreviewFrameCount()
+        end)
+        hasPreviewFrames = okPreviewCount and
+            previewCount ~= nil and
+            previewCount > 0
+    end
 
-            if id ~= "" and (hasFrames or hasPreviewFrames) then
-                local title = safeDraftText(draft, "getTitle")
-                local draftType = safeDraftText(draft, "getType")
+    if id == "" or (not hasFrames and not hasPreviewFrames) then
+        return nil
+    end
 
-                entries[#entries + 1] = {
-                    draft = draft,
-                    id = id,
-                    searchText = string.lower(
-                        id .. " " .. title .. " " .. draftType
-                    ),
-                }
-            end
+    local title = safeDraftText(draft, "getTitle")
+    local draftType = safeDraftText(draft, "getType")
+
+    local entry = {
+        draft = draft,
+        id = id,
+        searchText = string.lower(
+            id .. " " .. title .. " " .. draftType
+        ),
+    }
+    draftEntries[#draftEntries + 1] = entry
+    return entry
+end
+
+local function matchesSearch(entry, query)
+    return query == "" or
+        string.find(entry.searchText, query, 1, true) ~= nil
+end
+
+local function currentPageHasUnrenderedRows()
+    local firstIndex = (currentPage - 1) * PAGE_SIZE
+    local resultCount = math.min(
+        PAGE_SIZE,
+        math.max(0, #searchResults - firstIndex)
+    )
+    return renderedPageResultCount < resultCount
+end
+
+local function updateStatusAndPaging()
+    if indexPageLabel == nil or indexStatusLabel == nil then
+        return
+    end
+
+    local totalPages = math.max(
+        1,
+        math.ceil(#searchResults / PAGE_SIZE)
+    )
+    currentPage = math.max(1, math.min(currentPage, totalPages))
+
+    indexPageLabel:setText(currentPage .. " / " .. totalPages)
+    indexPreviousButton:setEnabled(currentPage > 1)
+    indexNextButton:setEnabled(currentPage < totalPages)
+
+    if scanComplete then
+        indexStatusLabel:setText(
+            tr("rpi_index_result_count", #searchResults)
+        )
+    else
+        indexStatusLabel:setText(
+            tr("rpi_index_scan_progress", #searchResults)
+        )
+    end
+end
+
+-- 每帧只处理少量 Draft。慢设备至少处理 4 个，快设备最多 16 个，
+-- 避免打开搜索工具时同步遍历全部 Draft 导致界面卡死。
+local function processDraftIndex()
+    if scanComplete or indexToolDialog == nil then
+        return
+    end
+
+    if not scanInitialized then
+        allDrafts = Draft.getDrafts()
+        draftCursor = 1
+        scanInitialized = true
+
+        if #allDrafts == 0 then
+            scanComplete = true
+            refreshResults(false)
+            return
         end
     end
 
-    table.sort(entries, function (a, b)
-        return a.searchText < b.searchText
-    end)
+    local startedAt = os.clock()
+    local processed = 0
+    local addedResult = false
 
-    return entries
+    while draftCursor <= #allDrafts do
+        local entry = indexDraft(allDrafts[draftCursor])
+        if entry ~= nil and
+           matchesSearch(entry, lastSearchQuery or "") then
+            searchResults[#searchResults + 1] = entry
+            addedResult = true
+        end
+        draftCursor = draftCursor + 1
+        processed = processed + 1
+
+        if processed >= SCAN_MAX_PER_UPDATE then
+            break
+        end
+        if processed >= SCAN_MIN_PER_UPDATE and
+           os.clock() - startedAt >= SCAN_TIME_BUDGET then
+            break
+        end
+    end
+
+    if draftCursor > #allDrafts then
+        scanComplete = true
+        cachedDraftEntries = draftEntries
+        updateStatusAndPaging()
+
+        if #searchResults == 0 or
+           currentPageHasUnrenderedRows() then
+            refreshPage()
+        end
+        return
+    end
+
+    if addedResult and currentPageHasUnrenderedRows() then
+        refreshPage()
+        return
+    end
+
+    scanUiBatches = scanUiBatches + 1
+    if addedResult or
+       scanUiBatches >= SCAN_UI_REFRESH_BATCHES then
+        scanUiBatches = 0
+        updateStatusAndPaging()
+    end
 end
 
 local function clearPageItems()
@@ -136,24 +251,16 @@ local function refreshPage()
 
     clearPageItems()
 
-    local totalPages = math.max(
-        1,
-        math.ceil(#searchResults / PAGE_SIZE)
-    )
-    currentPage = math.max(1, math.min(currentPage, totalPages))
-
-    indexPageLabel:setText(currentPage .. " / " .. totalPages)
-    indexPreviousButton:setEnabled(currentPage > 1)
-    indexNextButton:setEnabled(currentPage < totalPages)
-    indexStatusLabel:setText(
-        tr("rpi_index_result_count", #searchResults)
-    )
+    updateStatusAndPaging()
 
     if #searchResults == 0 then
         selectedDraftId = nil
+        renderedPageResultCount = 0
 
         local emptyLabel = indexListBox:addLabel{
-            text = tr("rpi_index_empty"),
+            text = scanComplete
+                and tr("rpi_index_empty")
+                or tr("rpi_index_scanning"),
             h = 30,
             w = -10,
         }
@@ -168,6 +275,7 @@ local function refreshPage()
         firstIndex + PAGE_SIZE - 1,
         #searchResults
     )
+    renderedPageResultCount = math.max(0, lastIndex - firstIndex + 1)
 
     for i = firstIndex, lastIndex do
         local entry = searchResults[i]
@@ -205,7 +313,7 @@ local function refreshPage()
     end
 end
 
-local function refreshResults(resetPage)
+refreshResults = function (resetPage)
     local query = string.lower(
         indexSearchField:getText() or ""
     )
@@ -214,8 +322,7 @@ local function refreshResults(resetPage)
 
     for i = 1, #draftEntries do
         local entry = draftEntries[i]
-        if query == "" or
-           string.find(entry.searchText, query, 1, true) ~= nil then
+        if matchesSearch(entry, query) then
             searchResults[#searchResults + 1] = entry
         end
     end
@@ -245,6 +352,12 @@ local function releaseIndexMenu()
     selectedDraftId = nil
     currentPage = 1
     lastSearchQuery = nil
+    allDrafts = {}
+    draftCursor = 1
+    scanInitialized = false
+    scanComplete = false
+    scanUiBatches = 0
+    renderedPageResultCount = 0
 end
 
 local function destroyIndexMenu()
@@ -294,10 +407,16 @@ end
 local function openIndexMenu()
     GUI.get("cmdCloseTool"):click()
 
-    draftEntries = buildDraftIndex()
+    allDrafts = {}
+    draftEntries = cachedDraftEntries or {}
     searchResults = {}
     selectedDraftId = nil
     currentPage = 1
+    draftCursor = 1
+    scanInitialized = false
+    scanComplete = cachedDraftEntries ~= nil
+    scanUiBatches = 0
+    renderedPageResultCount = 0
 
     indexToolDialog = GUI.createDialog{
         icon = Icon.EYE,
@@ -306,6 +425,7 @@ local function openIndexMenu()
         closeable = true,
         height = 280,
         pause = true,
+        onUpdate = processDraftIndex,
         onClose = releaseIndexMenu,
         actions = {
             {
@@ -332,8 +452,13 @@ local function openIndexMenu()
         x = 10,
         y = 20,
         onUpdate = function ()
-            local query = indexSearchField:getText() or ""
+            local query = string.lower(
+                indexSearchField:getText() or ""
+            )
             if query ~= lastSearchQuery then
+                lastSearchQuery = query
+                selectedDraftId = nil
+
                 refreshResults(true)
             end
         end,
