@@ -13,8 +13,6 @@ local indexPreviousButton
 local indexNextButton
 
 local indexPageItems = Array()
-local draftEntries = {}
-local searchResults = {}
 local selectedDraftId
 local currentPage = 1
 local lastSearchQuery
@@ -24,7 +22,12 @@ local scanInitialized = false
 local scanComplete = false
 local scanUiBatches = 0
 local renderedPageResultCount = 0
-local cachedDraftEntries
+local indexedDraftCount = 0
+local resultCount = 0
+local draftRefs = {}
+local draftIds = {}
+local draftSearchTexts = {}
+local resultIndices = {}
 local refreshResults
 
 local function tr(key, ...)
@@ -110,29 +113,33 @@ local function indexDraft(draft)
     local title = safeDraftText(draft, "getTitle")
     local draftType = safeDraftText(draft, "getType")
 
-    local entry = {
-        draft = draft,
-        id = id,
-        searchText = string.lower(
-            id .. " " .. title .. " " .. draftType
-        ),
-    }
-    draftEntries[#draftEntries + 1] = entry
-    return entry
+    indexedDraftCount = indexedDraftCount + 1
+    draftRefs[indexedDraftCount] = draft
+    draftIds[indexedDraftCount] = id
+    draftSearchTexts[indexedDraftCount] = string.lower(
+        id .. " " .. title .. " " .. draftType
+    )
+
+    return indexedDraftCount
 end
 
-local function matchesSearch(entry, query)
+local function matchesSearch(draftIndex, query)
     return query == "" or
-        string.find(entry.searchText, query, 1, true) ~= nil
+        string.find(
+            draftSearchTexts[draftIndex],
+            query,
+            1,
+            true
+        ) ~= nil
 end
 
 local function currentPageHasUnrenderedRows()
     local firstIndex = (currentPage - 1) * PAGE_SIZE
-    local resultCount = math.min(
+    local visibleCount = math.min(
         PAGE_SIZE,
-        math.max(0, #searchResults - firstIndex)
+        math.max(0, resultCount - firstIndex)
     )
-    return renderedPageResultCount < resultCount
+    return renderedPageResultCount < visibleCount
 end
 
 local function updateStatusAndPaging()
@@ -142,7 +149,7 @@ local function updateStatusAndPaging()
 
     local totalPages = math.max(
         1,
-        math.ceil(#searchResults / PAGE_SIZE)
+        math.ceil(resultCount / PAGE_SIZE)
     )
     currentPage = math.max(1, math.min(currentPage, totalPages))
 
@@ -152,11 +159,11 @@ local function updateStatusAndPaging()
 
     if scanComplete then
         indexStatusLabel:setText(
-            tr("rpi_index_result_count", #searchResults)
+            tr("rpi_index_result_count", resultCount)
         )
     else
         indexStatusLabel:setText(
-            tr("rpi_index_scan_progress", #searchResults)
+            tr("rpi_index_scan_progress", resultCount)
         )
     end
 end
@@ -185,10 +192,11 @@ local function processDraftIndex()
     local addedResult = false
 
     while draftCursor <= #allDrafts do
-        local entry = indexDraft(allDrafts[draftCursor])
-        if entry ~= nil and
-           matchesSearch(entry, lastSearchQuery or "") then
-            searchResults[#searchResults + 1] = entry
+        local draftIndex = indexDraft(allDrafts[draftCursor])
+        if draftIndex ~= nil and
+           matchesSearch(draftIndex, lastSearchQuery or "") then
+            resultCount = resultCount + 1
+            resultIndices[resultCount] = draftIndex
             addedResult = true
         end
         draftCursor = draftCursor + 1
@@ -205,10 +213,9 @@ local function processDraftIndex()
 
     if draftCursor > #allDrafts then
         scanComplete = true
-        cachedDraftEntries = draftEntries
         updateStatusAndPaging()
 
-        if #searchResults == 0 or
+        if resultCount == 0 or
            currentPageHasUnrenderedRows() then
             refreshPage()
         end
@@ -253,7 +260,7 @@ local function refreshPage()
 
     updateStatusAndPaging()
 
-    if #searchResults == 0 then
+    if resultCount == 0 then
         selectedDraftId = nil
         renderedPageResultCount = 0
 
@@ -273,17 +280,18 @@ local function refreshPage()
     local firstIndex = (currentPage - 1) * PAGE_SIZE + 1
     local lastIndex = math.min(
         firstIndex + PAGE_SIZE - 1,
-        #searchResults
+        resultCount
     )
     renderedPageResultCount = math.max(0, lastIndex - firstIndex + 1)
 
     for i = firstIndex, lastIndex do
-        local entry = searchResults[i]
+        local draftIndex = resultIndices[i]
+        local draftId = draftIds[draftIndex]
         local item = indexListBox:addCanvas{
             h = 30,
             listboxSelectable = true,
             onClick = function ()
-                selectedDraftId = entry.id
+                selectedDraftId = draftId
             end,
         }
         indexPageItems:add(item)
@@ -291,14 +299,14 @@ local function refreshPage()
         local icon = item:addIcon{
             w = 30,
             x = 5,
-            icon = resolvePreviewFrame(entry.draft),
+            icon = resolvePreviewFrame(draftRefs[draftIndex]),
         }
         icon:setAlignment(0, 0.5)
 
         local label = item:addLabel{
             x = 35,
             w = -70,
-            text = entry.id,
+            text = draftId,
         }
         label:setAlignment(0, 0.5)
 
@@ -307,7 +315,7 @@ local function refreshPage()
             width = 30,
             icon = Icon.STAR,
             onClick = function ()
-                FavoriteDialog.addFavoriteWithToast(entry.id)
+                FavoriteDialog.addFavoriteWithToast(draftId)
             end,
         }
     end
@@ -318,12 +326,12 @@ refreshResults = function (resetPage)
         indexSearchField:getText() or ""
     )
     lastSearchQuery = query
-    searchResults = {}
+    resultCount = 0
 
-    for i = 1, #draftEntries do
-        local entry = draftEntries[i]
-        if matchesSearch(entry, query) then
-            searchResults[#searchResults + 1] = entry
+    for i = 1, indexedDraftCount do
+        if matchesSearch(i, query) then
+            resultCount = resultCount + 1
+            resultIndices[resultCount] = i
         end
     end
 
@@ -347,8 +355,6 @@ local function releaseIndexMenu()
     indexPreviousButton = nil
     indexNextButton = nil
 
-    draftEntries = {}
-    searchResults = {}
     selectedDraftId = nil
     currentPage = 1
     lastSearchQuery = nil
@@ -358,6 +364,12 @@ local function releaseIndexMenu()
     scanComplete = false
     scanUiBatches = 0
     renderedPageResultCount = 0
+    indexedDraftCount = 0
+    resultCount = 0
+    draftRefs = {}
+    draftIds = {}
+    draftSearchTexts = {}
+    resultIndices = {}
 end
 
 local function destroyIndexMenu()
@@ -405,18 +417,23 @@ local function applySelectedDraft()
 end
 
 local function openIndexMenu()
+    destroyIndexMenu()
     GUI.get("cmdCloseTool"):click()
 
     allDrafts = {}
-    draftEntries = cachedDraftEntries or {}
-    searchResults = {}
+    draftRefs = {}
+    draftIds = {}
+    draftSearchTexts = {}
+    resultIndices = {}
     selectedDraftId = nil
     currentPage = 1
     draftCursor = 1
     scanInitialized = false
-    scanComplete = cachedDraftEntries ~= nil
+    scanComplete = false
     scanUiBatches = 0
     renderedPageResultCount = 0
+    indexedDraftCount = 0
+    resultCount = 0
 
     indexToolDialog = GUI.createDialog{
         icon = Icon.EYE,
@@ -525,4 +542,8 @@ function script:event(x, y, level, event, source)
     if event == Script.EVENT_TOOL_LEAVE then
         destroyIndexMenu()
     end
+end
+
+function script:leaveCity()
+    destroyIndexMenu()
 end
