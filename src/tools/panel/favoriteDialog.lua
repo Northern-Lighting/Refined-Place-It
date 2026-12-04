@@ -86,6 +86,28 @@ function M.getDraftAndFrame(draftId)
         return draft, previewFrame
     end
 
+    if DropperToolLink ~= nil and
+       DropperToolLink.getPlaceableDraftId ~= nil then
+        local placeableDraftId =
+            DropperToolLink.getPlaceableDraftId(draftId)
+
+        if placeableDraftId ~= nil and placeableDraftId ~= draftId then
+            local placeableDraft = Draft.getDraft(placeableDraftId)
+            if placeableDraft ~= nil then
+                local okPlaceableFrame, placeableFrame = pcall(
+                    Draft.getFrame,
+                    placeableDraft,
+                    1
+                )
+                if okPlaceableFrame and
+                   placeableFrame ~= nil and
+                   placeableFrame > 0 then
+                    return placeableDraft, placeableFrame
+                end
+            end
+        end
+    end
+
     return draft, nil
 end
 

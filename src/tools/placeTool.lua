@@ -54,12 +54,13 @@ local function clearDraftFrameItems()
     draftFrameItems:clear()
 end
 
-local function populateDraftFrameList(draftId)
-    if draftId == draftFrameListDraftId then
+local function populateDraftFrameList(draftId, sourceDraftId)
+    local listKey = tostring(draftId) .. "|" .. tostring(sourceDraftId or "")
+    if listKey == draftFrameListDraftId then
         return
     end
 
-    draftFrameListDraftId = draftId
+    draftFrameListDraftId = listKey
     clearDraftFrameItems()
 
     selectedDraftFrame = nil
@@ -72,75 +73,96 @@ local function populateDraftFrameList(draftId)
         return
     end
 
-    local draft = Draft.getDraft(draftId)
+    local frameDrafts = {}
 
-    if draft == nil then
-        return
+    if sourceDraftId ~= nil and
+       DropperToolLink ~= nil and
+       DropperToolLink.getRelatedFrameDrafts ~= nil then
+        frameDrafts = DropperToolLink.getRelatedFrameDrafts(
+            sourceDraftId
+        )
     end
 
-    local okFrameCount, frameCount = pcall(function ()
-        return draft:getFrameCount()
-    end)
-    local usePreviewFrames = false
+    if #frameDrafts == 0 then
+        local draft = Draft.getDraft(draftId)
+        if draft ~= nil then
+            frameDrafts[1] = draft
+        end
+    end
 
-    if not okFrameCount or frameCount == nil or frameCount == 0 then
-        local okPreviewCount, previewCount = pcall(function ()
-            return draft:getPreviewFrameCount()
+    for _, draft in ipairs(frameDrafts) do
+        local ownerDraftId = draft:getId()
+        local okFrameCount, frameCount = pcall(function ()
+            return draft:getFrameCount()
         end)
+        local usePreviewFrames = false
 
-        frameCount = okPreviewCount and previewCount or 0
-        usePreviewFrames = true
-    end
-
-    for frameIndex = 1, frameCount do
-        local okFrame, frame
-
-        if usePreviewFrames then
-            okFrame, frame = pcall(function ()
-                return draft:getPreviewFrame(frameIndex)
+        if not okFrameCount or frameCount == nil or frameCount == 0 then
+            local okPreviewCount, previewCount = pcall(function ()
+                return draft:getPreviewFrameCount()
             end)
-        else
-            okFrame, frame = pcall(function ()
-                return draft:getFrame(frameIndex)
-            end)
+
+            frameCount = okPreviewCount and previewCount or 0
+            usePreviewFrames = true
         end
 
-        if okFrame and frame ~= nil and frame > 0 then
-            local item = draftListBox:addCanvas{
-                h = 30,
-                listboxSelectable = true,
-                onClick = function ()
+        for frameIndex = 1, frameCount do
+            local okFrame, frame
+
+            if usePreviewFrames then
+                okFrame, frame = pcall(function ()
+                    return draft:getPreviewFrame(frameIndex)
+                end)
+            else
+                okFrame, frame = pcall(function ()
+                    return draft:getFrame(frameIndex)
+                end)
+            end
+
+            if okFrame and frame ~= nil and frame > 0 then
+                local item = draftListBox:addCanvas{
+                    h = 30,
+                    listboxSelectable = true,
+                    onClick = function ()
+                        selectedDraftFrame = frame
+                        selectedDraftId = ownerDraftId
+                        selectedDraftFrameIndex = frameIndex
+                        draftFrameOwnerId = ownerDraftId
+                        draftPreview:setIcon(frame)
+                        updateInfoPanel()
+                    end
+                }
+                draftFrameItems:add(item)
+
+                local icon = item:addIcon{
+                    w = 30,
+                    x = 5,
+                    icon = frame
+                }
+                icon:setAlignment(0, 0.5)
+
+                local labelText = TheoTown.translate(
+                    "rpi_frame_label"
+                ) .. " " .. frameIndex
+                if #frameDrafts > 1 then
+                    labelText = ownerDraftId .. " · " .. labelText
+                end
+
+                local label = item:addLabel{
+                    x = 35,
+                    w = -70,
+                    text = labelText
+                }
+                label:setAlignment(0, 0.5)
+
+                if selectedDraftFrame == nil then
                     selectedDraftFrame = frame
-                    selectedDraftId = draftId
+                    selectedDraftId = ownerDraftId
                     selectedDraftFrameIndex = frameIndex
-                    draftFrameOwnerId = draftId
+                    draftFrameOwnerId = ownerDraftId
                     draftPreview:setIcon(frame)
                     updateInfoPanel()
                 end
-            }
-            draftFrameItems:add(item)
-
-            local icon = item:addIcon{
-                w = 30,
-                x = 5,
-                icon = frame
-            }
-            icon:setAlignment(0, 0.5)
-
-            local label = item:addLabel{
-                x = 35,
-                w = -70,
-                text = TheoTown.translate("rpi_frame_label") .. " " .. frameIndex
-            }
-            label:setAlignment(0, 0.5)
-
-            if selectedDraftFrame == nil then
-                selectedDraftFrame = frame
-                selectedDraftId = draftId
-                selectedDraftFrameIndex = frameIndex
-                draftFrameOwnerId = draftId
-                draftPreview:setIcon(frame)
-                updateInfoPanel()
             end
         end
     end
@@ -155,10 +177,12 @@ local function getSelectedDraftFrame()
         return nil
     end
 
-    if draftFrameOwnerId == draft:getId() and selectedDraftFrame ~= nil then
+    if selectedDraftFrame ~= nil and
+       selectedDraftId ~= nil and
+       draftFrameOwnerId == selectedDraftId then
         return
             selectedDraftFrame,
-            selectedDraftId or draft:getId(),
+            selectedDraftId,
             selectedDraftFrameIndex
     end
 
@@ -166,6 +190,9 @@ local function getSelectedDraftFrame()
 end
 
 local function applyExternalDraftSelection(draftId)
+    local sourceDraftId = draftId
+    local resolvedDraftId = draftId
+
     if draftTextField ~= nil and draftPreview ~= nil then
         local draft = FavoriteDialog.applyDraftSelection(
             draftTextField,
@@ -175,10 +202,11 @@ local function applyExternalDraftSelection(draftId)
         if draft == nil then
             return
         end
+        resolvedDraftId = draft:getId()
     end
 
     draftFrameListDraftId = false
-    populateDraftFrameList(draftId)
+    populateDraftFrameList(resolvedDraftId, sourceDraftId)
 end
 
 local function showDraftPickerDialog()
