@@ -971,6 +971,86 @@ function M.drawTarget(x, y, level)
     return drawTargetAt(x, y, level)
 end
 
+function M.drawHighlight(itemId, x, y, level)
+    local item = M.getItem(itemId)
+    if item == nil then
+        return
+    end
+
+    local anchorX
+    local anchorY
+
+    if item.targetKind == "building" then
+        if not Tile.isBuilding(x, y) then
+            return
+        end
+
+        anchorX, anchorY = Tile.getBuildingXY(x, y)
+        if anchorX ~= x or anchorY ~= y or
+           anchorX ~= item.anchorX or
+           anchorY ~= item.anchorY then
+            return
+        end
+    else
+        level = math.floor(tonumber(level) or 0)
+        if item.x ~= x or item.y ~= y or
+           (item.level or 0) ~= level or
+           Tile.isBuilding(x, y) or
+           not Tile.hasRoad(x, y) then
+            return
+        end
+
+        anchorX, anchorY = x, y
+    end
+
+    local frame = resolveLiveFrame(item.draftId, item.frameIndex)
+    if frame == nil then
+        return
+    end
+
+    local deltaX = item.x - anchorX
+    local deltaY = item.y - anchorY
+    local rotation = math.floor(
+        tonumber(City.getRotation()) or 0
+    ) % 4
+
+    if rotation == 1 then
+        deltaX, deltaY = deltaY, -deltaX
+    elseif rotation == 2 then
+        deltaX, deltaY = -deltaX, -deltaY
+    elseif rotation == 3 then
+        deltaX, deltaY = -deltaY, deltaX
+    end
+
+    local scaleX = item.scaleX == 0 and 1 or item.scaleX
+    local scaleY = item.scaleY == 0 and 1 or item.scaleY
+    local restoreScaleX, restoreScaleY = Drawing.getScale()
+    local restoreR, restoreG, restoreB = Drawing.getColor()
+    local restoreAlpha = Drawing.getAlpha()
+    local restoreAdditive = Drawing.getAdditive()
+    local pulse = 0.5 + 0.5 * math.sin(
+        (tonumber(City.getTime()) or 0) / 180
+    )
+
+    Drawing.setTile(
+        anchorX,
+        anchorY,
+        ((deltaX + deltaY) * 16) / scaleX + item.offsetX,
+        ((deltaX - deltaY) * 8) / scaleY + item.offsetY,
+        scaleX,
+        scaleY
+    )
+    Drawing.setAdditive(1)
+    Drawing.setColor(255, 220, 64)
+    Drawing.setAlpha(0.35 + pulse * 0.35)
+    Drawing.drawImage(frame, 0, 0)
+
+    Drawing.setScale(restoreScaleX, restoreScaleY)
+    Drawing.setColor(restoreR, restoreG, restoreB)
+    Drawing.setAlpha(restoreAlpha)
+    Drawing.setAdditive(restoreAdditive)
+end
+
 function M.isWorldLayerToolActive()
     return isWorldLayerToolActive()
 end

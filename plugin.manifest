@@ -1,7 +1,7 @@
 {
   "id": "Refined-Place-it",
-  "version": 3,
-  "title": "Refined Place It 纹理放置插件 (v1.2)",
+  "version":4,
+  "title": "Refined Place It 纹理放置插件 (v1.3)",
   "text": "作者：南环星云\n\n西奥小镇的 Move It! 全新的纹理放置插件，在原有的插件基础上完善放置逻辑，提高了性能\n项目地址：https://github.com/Northern-Lighting/Refined-Place-It",
   "author": "Akari_Akaza",
   "thumbnail": "thumbnail.png",

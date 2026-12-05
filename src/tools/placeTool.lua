@@ -503,6 +503,15 @@ function script:draw(tileX, tileY, hoverX, hoverY)
         )
     end
     FramesPlaceAndStorage.drawTarget(tileX, tileY, 0)
+
+    if lastPlacedItem ~= nil then
+        FramesPlaceAndStorage.drawHighlight(
+            lastPlacedItem.id,
+            tileX,
+            tileY,
+            0
+        )
+    end
 end
 
 function script:drawCity()

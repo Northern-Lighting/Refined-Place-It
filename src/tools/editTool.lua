@@ -58,6 +58,65 @@ local function snapshotCurrentTarget()
     )
 end
 
+local function snapshotItemsEqual(initial, current)
+    if #initial ~= #current then
+        return false
+    end
+
+    local initialById = {}
+    for _, item in ipairs(initial) do
+        initialById[item.id] = item
+    end
+
+    local fields = {
+        "draftId",
+        "frameIndex",
+        "x",
+        "y",
+        "level",
+        "targetKind",
+        "anchorX",
+        "anchorY",
+        "attachmentId",
+        "offsetX",
+        "offsetY",
+        "scaleX",
+        "scaleY",
+        "alpha",
+        "zOrder",
+        "emissive",
+        "tintR",
+        "tintG",
+        "tintB",
+    }
+
+    for _, currentItem in ipairs(current) do
+        local initialItem = initialById[currentItem.id]
+        if initialItem == nil then
+            return false
+        end
+
+        for _, field in ipairs(fields) do
+            if initialItem[field] ~= currentItem[field] then
+                return false
+            end
+        end
+    end
+
+    return true
+end
+
+local function hasEditorChanges()
+    if editorTarget == nil or editorSnapshot == nil then
+        return false
+    end
+
+    return not snapshotItemsEqual(
+        editorSnapshot,
+        snapshotCurrentTarget()
+    )
+end
+
 local function pushEditorHistory()
     editorHistory[#editorHistory + 1] = snapshotCurrentTarget()
 end
@@ -471,6 +530,14 @@ rebuildEditorList = function ()
         editorTarget.anchorY,
         editorTarget.level
     )
+    local draftIdCounts = {}
+    local draftOrdinalById = {}
+    for _, item in ipairs(items) do
+        local count = (draftIdCounts[item.draftId] or 0) + 1
+        draftIdCounts[item.draftId] = count
+        draftOrdinalById[item.id] = count
+    end
+
     table.sort(items, function (a, b)
         if (a.zOrder or 1) == (b.zOrder or 1) then
             return (a.id or 0) < (b.id or 0)
@@ -496,12 +563,23 @@ rebuildEditorList = function ()
     end
     selectEditorItem(FramesPlaceAndStorage.getItem(selectedItemId))
 
-    for _, item in ipairs(items) do
+    local selectedRowIndex
+
+    for rowIndex, item in ipairs(items) do
+        if item.id == selectedItemId then
+            selectedRowIndex = rowIndex
+        end
+
         local entry = editorListBox:addCanvas{
             h = 30,
             listboxSelectable = true,
             onClick = function ()
                 selectEditorItem(item)
+                pcall(
+                    editorListBox.selectItemIndex,
+                    editorListBox,
+                    rowIndex - 1
+                )
             end,
         }
         editorItems:add(entry)
@@ -517,7 +595,8 @@ rebuildEditorList = function ()
         local label = entry:addLabel{
             x = 35,
             w = -40,
-            text = item.draftId,
+            text = item.draftId .. " ("
+                .. (draftOrdinalById[item.id] or 1) .. ")",
         }
         label:setAlignment(0, 0.5)
 
@@ -535,6 +614,14 @@ rebuildEditorList = function ()
                 rebuildEditorList()
             end,
         }
+    end
+
+    if selectedRowIndex ~= nil then
+        pcall(
+            editorListBox.selectItemIndex,
+            editorListBox,
+            selectedRowIndex - 1
+        )
     end
 end
 
@@ -701,6 +788,15 @@ local function displayEditToolAction()
         end,
     }
 
+    TheoTown.registerToolAction{
+        icon = Icon.OK,
+        name = TheoTown.translate("rpi_editTool_save"),
+        visible = hasEditorChanges,
+        onClick = function ()
+            closeEditor(false)
+        end,
+    }
+
     StartCapture, EndCapture = TheoTown.addUndoButton()
 end
 
@@ -742,6 +838,15 @@ function script:draw(tileX, tileY, hoverX, hoverY)
         )
     end
     FramesPlaceAndStorage.drawTarget(tileX, tileY, 0)
+
+    if selectedItemId ~= nil then
+        FramesPlaceAndStorage.drawHighlight(
+            selectedItemId,
+            tileX,
+            tileY,
+            0
+        )
+    end
 end
 
 function script:drawCity()
